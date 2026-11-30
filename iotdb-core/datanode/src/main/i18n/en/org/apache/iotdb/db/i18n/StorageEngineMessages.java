@@ -62,6 +62,9 @@ public final class StorageEngineMessages {
 
   public static final String EXCEPTION_FAILED_TO_ITERATE_TABLETS_WHILE_LOADING_TSFILE_4E6289F3 =
       "Failed to iterate tablets while loading TsFile.";
+  public static final String
+      EXCEPTION_QUERY_FALLBACK_POINT_COUNT_MISMATCH_FOR_DEVICE_ARG_MEASUREMENT_ARG_EXPECTED_ARG_POINTS_BUT_RECOVERED_ARG_POINTS_0BEC4004 =
+          "Query fallback point count mismatch for device %s, measurement %s: expected %d points, but recovered %d points.";
   public static final String EXCEPTION_USAGE_WALPRINTTOOL_FILE_11D2FB79 =
       "Usage: WALPrintTool <file>";
   public static final String MESSAGE_ARG_ARG_GET_FLUSHQUERYLOCK_WRITE_LOCK_687C85BC =
@@ -635,7 +638,7 @@ public final class StorageEngineMessages {
   public static final String CANNOT_SNAPSHOT_UNCLOSED_TSFILE =
       "Cannot create snapshot because TsFile {} is not closed";
   public static final String HARD_LINK_TARGET_DIR_NOT_EXIST = "Hard link target dir {} doesn't exist";
-  public static final String HARD_LINK_SOURCE_FILE_NOT_EXIST = "Hard link source file {} doesn't exist, this file will be ignored.";
+  public static final String HARD_LINK_SOURCE_FILE_NOT_EXIST = "Hard link source file {} doesn't exist.";
   public static final String COPY_TARGET_DIR_NOT_EXIST = "Copy target dir {} doesn't exist";
   public static final String COPY_SOURCE_FILE_NOT_EXIST = "Copy source file {} doesn't exist";
   public static final String CANNOT_CREATE_DIRECTORY = "Cannot create directory ";
@@ -672,8 +675,6 @@ public final class StorageEngineMessages {
   public static final String FAILED_TO_CREATE_TSFILE_DIR_AFTER_RETRIES = "Failed to create tsfile directory after retries";
   public static final String FAILED_TO_CREATE_DIR_AFTER_RETRIES = "Failed to create directory after retries";
   public static final String TSFILE_NAME_FORMAT_INCORRECT = "tsfile file name format is incorrect:";
-  public static final String WRONG_TIME_INDEX_TYPE_LOG = "Wrong timeIndex type {}";
-  public static final String WRONG_TIME_INDEX_TYPE = "Wrong timeIndex type ";
   public static final String ERROR_RECORD_FILE_TIME_INDEX_CACHE = "Meet error when record FileTimeIndexCache: {}";
   public static final String ERROR_RECORD_FILE_TIME_INDEX_CACHE_NO_DETAIL = "Meet error when record FileTimeIndexCache";
   public static final String ERROR_COMPACT_FILE_TIME_INDEX_CACHE = "Meet error when compact FileTimeIndexCache: {}";
@@ -807,6 +808,8 @@ public final class StorageEngineMessages {
   public static final String USER_IN_ACTIVE_LOAD_PATH_DOES_NOT_EXIST =
       "The user in the active load path does not exist";
   public static final String ERROR_MOVING_FILE_TO_FAIL_DIR = "Error occurred during moving file {} to fail directory.";
+  public static final String LOG_FAILED_TO_READ_ACTIVE_LOAD_FAILURE_METADATA_ARG_E152544E =
+      "Failed to read active LOAD failure metadata {}";
   public static final String FAILED_COUNT_FILES_IN_FAIL_DIR = "Failed to count failed files in fail directory.";
 
   public static final String STRING_NOT_LEGAL_REPAIR_LOG = "String '%s' is not a legal repair log";

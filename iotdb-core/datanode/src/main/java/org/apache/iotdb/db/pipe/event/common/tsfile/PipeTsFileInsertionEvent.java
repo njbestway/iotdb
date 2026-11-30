@@ -79,6 +79,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 public class PipeTsFileInsertionEvent extends PipeInsertionEvent
     implements TsFileInsertionEvent, ReferenceTrackableEvent {
@@ -593,6 +594,18 @@ public class PipeTsFileInsertionEvent extends PipeInsertionEvent
   }
 
   @Override
+  public synchronized boolean decreaseReferenceCount(
+      final String holderMessage, final boolean shouldReport) {
+    final boolean decreased = super.decreaseReferenceCount(holderMessage, shouldReport);
+    if (decreased && isReleased() && Objects.isNull(getCommitterKey())) {
+      // A split TsFile may only commit its generated tablets. Releasing that original event ends
+      // its processing, but the transfer hook must still wait for parsing and all tablet commits.
+      markAsTransferredIfGeneratedTabletEventsCompleted();
+    }
+    return decreased;
+  }
+
+  @Override
   public boolean clearReferenceCount(final String holderMessage) {
     final boolean cleared = super.clearReferenceCount(holderMessage);
     // clearReferenceCount intentionally bypasses the commit queue. Notify the realtime source even
@@ -698,14 +711,12 @@ public class PipeTsFileInsertionEvent extends PipeInsertionEvent
     final boolean generationBoundaryReached =
         !generatedTabletInsertionEventsParsingStarted.get()
             || generatedTabletInsertionEventsParsingCompleted.get();
-    // The normal processor path does not retain a tablet iterable unless parsing has explicitly
-    // been marked as started.  In that path, registering the generated tablets and reaching the
-    // generation boundary is sufficient to establish the transfer boundary (the source TsFile
-    // commit may be reported separately or may be intentionally skipped).  Once an iterable has
-    // been retained, however, the source TsFile commit must also be observed before the generated
-    // tablet counts can release the TsFile.  This distinction keeps deferred parsing safe without
-    // delaying the established non-deferred path.
-    if ((isTsFileEventCommitted.get() || !generatedTabletInsertionEventsParsingStarted.get())
+    // The collector only assigns commit ids to the generated tablets when it splits a TsFile.
+    // The original event then finishes processing without entering the commit queue. If the
+    // original event does enter that queue, resource release alone must not bypass its commit.
+    if ((isTsFileEventCommitted.get()
+            || (isReleased() && Objects.isNull(getCommitterKey()))
+            || !generatedTabletInsertionEventsParsingStarted.get())
         && generationBoundaryReached
         && transferredGeneratedTabletInsertionEventCount.get()
                 + discardedGeneratedTabletInsertionEventCount.get()
@@ -858,6 +869,15 @@ public class PipeTsFileInsertionEvent extends PipeInsertionEvent
         return;
       }
       if (isTableModelEvent()) {
+        if (Objects.isNull(tableNames)) {
+          final Set<IDeviceID> devices = resource.getDevices();
+          if (devices.isEmpty() && !resource.isEmpty()) {
+            throw new IOException(
+                DataNodePipeMessages
+                    .EXCEPTION_CANNOT_DETERMINE_TABLE_NAMES_BECAUSE_THE_NON_EMPTY_TSFILE_RESOURCE_HAS_NO_DEVICE_METADATA_6A0CBC2B);
+          }
+          tableNames = devices.stream().map(IDeviceID::getTableName).collect(Collectors.toSet());
+        }
         for (final String table : tableNames) {
           if (!tablePattern.matchesDatabase(getTableModelDatabaseName())
               || !tablePattern.matchesTable(table)) {
@@ -1547,7 +1567,8 @@ public class PipeTsFileInsertionEvent extends PipeInsertionEvent
     synchronized (isTsFileParserMemoryReserved) {
       if (isTsFileParserMemoryReserved.compareAndSet(true, false)) {
         PipeDataNodeResourceManager.memory()
-            .releaseTsFileParserMemory(pipeName, creationTime, dataRegionId);
+            .releaseTsFileParserMemory(
+                pipeName, creationTime, dataRegionId, tsFileParserMemoryReservationKey);
       }
     }
   }
@@ -1838,7 +1859,8 @@ public class PipeTsFileInsertionEvent extends PipeInsertionEvent
         synchronized (isTsFileParserMemoryReserved) {
           if (isTsFileParserMemoryReserved.compareAndSet(true, false)) {
             PipeDataNodeResourceManager.memory()
-                .releaseTsFileParserMemory(pipeName, creationTime, dataRegionId);
+                .releaseTsFileParserMemory(
+                    pipeName, creationTime, dataRegionId, tsFileParserMemoryReservationKey);
           }
         }
       } catch (final Exception e) {
